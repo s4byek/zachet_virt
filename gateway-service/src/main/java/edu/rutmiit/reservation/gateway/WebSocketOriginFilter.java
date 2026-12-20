@@ -14,7 +14,7 @@ import java.util.Set;
 @Component
 @Order(0)
 public class WebSocketOriginFilter implements WebFilter {
-    private static final Set<String> ALLOWED_ORIGINS = Set.of("http://localhost:8088", "http://localhost:18088");
+    private static final Set<String> ALLOWED_ORIGINS = Set.of("http://localhost:8088", "http://localhost:18088", "http://localhost:37481", "http://localhost:38671");
 
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, WebFilterChain chain) {

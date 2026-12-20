@@ -1,6 +1,67 @@
 # Бронирование столиков
 
-## Запуск
+## Зачёт
+
+**Задание.** Запустить СОП-2, показать Grafana и автоматическую сборку Jenkins без вебхуков. Перезапускаю Jenkins и показываю новый номер сборки. Изменения беру из текущей папки проекта.
+
+**Реализация.** Для зачёта использую `compose.exam.yaml` и `compose.jenkins.yaml`. Первый файл полностью описывает приложение. Второй запускает Jenkins отдельно, чтобы сборка приложения не прерывала работу самого Jenkins. Старый `compose.yaml` ниже нужен для исходных лабораторных СОП. В зачётном режиме его не подключаю.
+
+**Страховка.** Каталог [transfer](transfer/README.md) содержит выбор портов, нагрузку для графиков, настройку ВМ и офлайн-запуск. Все команды для обычного запуска ниже выполняются из корня проекта в PowerShell или терминале Linux. Для готовой виртуалки см. [отдельный порядок](transfer/vm/README.md).
+
+### Первый запуск с интернетом
+
+Нужны работающий Docker с Linux-контейнерами и Compose v2 с поддержкой `up --wait`. Не запускайте на чужом общем Docker Engine. Через сокет Jenkins может управлять всеми контейнерами хоста. ВМ с NAT изолирует стенд от остальных проектов. Пароли в конфигурациях учебные, стенд предназначен только для локального показа.
+
+```sh
+docker version
+docker compose version
+docker compose -f compose.exam.yaml config --quiet
+docker compose -f compose.jenkins.yaml up -d --build
+docker compose -f compose.jenkins.yaml logs --tail 20
+```
+
+Дождаться сообщения о готовности Jenkins. Если команда чтения пароля вернула ошибку отсутствия файла, повторить после инициализации.
+
+```sh
+docker compose -f compose.jenkins.yaml exec -T jenkins cat /var/jenkins_home/secrets/sop-admin-password
+```
+
+### Показ
+
+| Открыть | Что проверить |
+|---|---|
+| [Jenkins](http://localhost:37483) | admin и пароль из терминала. В задании sop-zachet открыть номер сборки и Console Output. В конце нужен SUCCESS |
+| [СОП](http://localhost:37481/) | Войти под operator с паролем operator-dev и открыть аудит |
+| [Столики](http://localhost:37481/api/tables) | JSON со столиками проходит через шлюз, сервис бронирования и PostgreSQL |
+| [Prometheus](http://localhost:37485/targets) | Три цели UP |
+| [Grafana](http://localhost:37484/d/restaurant-golden-signals) | admin / admin-dev-only. Запустить расчёты ниже и подождать 15–20 секунд |
+
+Сначала показать номер успешной сборки. Затем выполнить команду, дождаться нового номера и открыть новый вывод. Повторный запуск без правок может использовать кеш сборки.
+
+```sh
+docker compose -f compose.jenkins.yaml restart jenkins
+```
+
+Расчёт депозита в Windows PowerShell из папки проекта. Скрипт создаёт только запросы на расчёт, брони не записывает.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\transfer\traffic.ps1 -Port 37481
+```
+
+В Ubuntu ту же нагрузку создаёт команда `python3 transfer/traffic.py 37481`. Если работает запасной диапазон, вместо 37481 указать 38671. Остальные адреса см. в [таблице портов](transfer/README.md).
+
+### Проверка и остановка
+
+```sh
+docker compose -f compose.exam.yaml ps -a
+docker compose -f compose.exam.yaml logs --tail 30 reservation-service
+docker compose -f compose.jenkins.yaml stop
+docker compose -f compose.exam.yaml stop
+```
+
+Для возобновления достаточно `docker compose -f compose.jenkins.yaml start`. Jenkins снова прочитает Jenkinsfile и сам поднимет приложение. Не удалять тома с данными и историей сборок.
+
+## Исходный режим СОП
 
 Нужны Java 21 или новее и Docker Desktop. Из корня проекта:
 

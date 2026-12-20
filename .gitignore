@@ -2,3 +2,11 @@
 target/
 /защита/
 runtime-logs/
+
+.env
+.env.*
+!.env.example
+.vagrant/
+*.tar
+*.ova
+*.bundle

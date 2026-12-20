@@ -20,6 +20,6 @@ public class WebSocketConfig implements WebSocketConfigurer {
     public void registerWebSocketHandlers(WebSocketHandlerRegistry registry) {
         // Страница уведомлений подключается к этому адресу.
         registry.addHandler(notificationWebSocketHandler, "/ws/notifications")
-                .setAllowedOrigins("http://localhost:8088", "http://localhost:18088");
+                .setAllowedOrigins("http://localhost:8088", "http://localhost:18088", "http://localhost:37481", "http://localhost:38671");
     }
 }

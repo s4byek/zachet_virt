@@ -1,0 +1,20 @@
+Vagrant.configure("2") do |config|
+  config.vm.box = "ubuntu/jammy64"
+  config.vm.box_version = "1.0.0"
+  config.vm.box_check_update = false
+  config.vm.hostname = "sop-reservation"
+  config.vm.synced_folder ".", "/vagrant", disabled: true
+  config.vm.network "forwarded_port", guest: 22, host: 37422, host_ip: "127.0.0.1", id: "ssh"
+  first = Integer(ENV.fetch("SOP_VM_PORT", "37481"))
+  raise "SOP_VM_PORT must be 37481 or 38671" unless [37481, 38671].include?(first)
+  (first..first + 4).each do |port|
+    config.vm.network "forwarded_port", guest: port, host: port, host_ip: "127.0.0.1"
+  end
+  config.vm.provider "virtualbox" do |vb|
+    vb.name = "sop-reservation"
+    vb.memory = 8192
+    vb.cpus = 4
+    vb.customize ["modifyvm", :id, "--graphicscontroller", "vmsvga", "--vram", "128"]
+  end
+  config.vm.provision "shell", path: "bootstrap.sh"
+end

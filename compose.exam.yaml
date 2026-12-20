@@ -1,0 +1,214 @@
+name: sop-exam
+
+x-bases: &bases
+  MAVEN_IMAGE: ${MAVEN_IMAGE:-maven:3.9-eclipse-temurin-21}
+  JRE_IMAGE: ${JRE_IMAGE:-eclipse-temurin:21-jre}
+  MAVEN_FLAGS: ${MAVEN_FLAGS:-}
+
+x-java: &java
+  init: true
+
+x-java-env: &java-env
+  JAVA_TOOL_OPTIONS: -Xmx384m
+  LOG_DIR: /tmp
+  TRACING_SAMPLING_PROBABILITY: "0"
+
+x-keycloak-env: &keycloak-env
+  KEYCLOAK_ISSUER: http://keycloak.localhost:${KC_PORT:-37482}/realms/restaurant
+
+x-readiness: &readiness
+  interval: 5s
+  timeout: 4s
+  start_period: 35s
+  retries: 20
+
+services:
+  reservation-db:
+    image: postgres:17.6-alpine
+    environment:
+      POSTGRES_DB: restaurant_reservations
+      POSTGRES_USER: ${DB_USER:-diman}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-restaurant-dev-only}
+    volumes:
+      - reservation-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-diman} -d restaurant_reservations"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  audit-db:
+    image: postgres:17.6-alpine
+    environment:
+      POSTGRES_DB: restaurant_audit
+      POSTGRES_USER: ${DB_USER:-diman}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-restaurant-dev-only}
+    volumes:
+      - audit-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-diman} -d restaurant_audit"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.3.2
+    command: ["start-dev", "--http-port=${KC_PORT:-37482}", "--import-realm", "--health-enabled=true"]
+    environment:
+      JAVA_OPTS_KC_HEAP: '-Xms64m -Xmx320m'
+      KC_HOSTNAME: http://keycloak.localhost:${KC_PORT:-37482}
+    ports:
+      - "${BIND_IP:-127.0.0.1}:${KC_PORT:-37482}:${KC_PORT:-37482}"
+    networks:
+      default:
+        aliases:
+          - keycloak.localhost
+    healthcheck:
+      <<: *readiness
+      test: ["CMD", "bash", "-ec", "{ printf 'HEAD /health/ready HTTP/1.0\\r\\n\\r\\n' >&0; grep -q 'HTTP/1.0 200'; } 0<>/dev/tcp/localhost/9000"]
+
+    volumes:
+      - ${SOP_BIND_ROOT:-.}/infra/keycloak/restaurant-realm.json:/opt/keycloak/data/import/restaurant-realm.json:ro
+
+  rabbitmq:
+    image: rabbitmq:4.1.8-management-alpine
+    environment:
+      RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS: '+S 2:2'
+      RABBITMQ_DEFAULT_USER: course
+      RABBITMQ_DEFAULT_PASS: course-dev-only
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  redis:
+    image: redis:8.2-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  gateway-service:
+    <<: *java
+    build:
+      context: .
+      args:
+        <<: *bases
+        SERVICE: gateway-service
+    environment:
+      <<: [*java-env, *keycloak-env]
+      MANAGEMENT_ADDRESS: 0.0.0.0
+      REDIS_HOST: redis
+      RESERVATION_SERVICE_URL: http://reservation-service:8080
+      NOTIFICATION_WS_URL: ws://notification-service:8084
+      NOTIFICATION_SERVICE_URL: http://notification-service:8084
+    ports:
+      - "${BIND_IP:-127.0.0.1}:${APP_PORT:-37481}:8088"
+    depends_on:
+      keycloak: {condition: service_healthy}
+      redis: {condition: service_healthy}
+      reservation-service: {condition: service_healthy}
+      notification-service: {condition: service_healthy}
+    healthcheck:
+      <<: *readiness
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8088/readyz"]
+
+  reservation-service:
+    <<: *java
+    build:
+      context: .
+      args:
+        <<: *bases
+        SERVICE: reservation-service
+    environment:
+      <<: [*java-env, *keycloak-env]
+      MANAGEMENT_ADDRESS: 0.0.0.0
+      DB_USER: ${DB_USER:-diman}
+      DB_PASSWORD: ${DB_PASSWORD:-restaurant-dev-only}
+      RESERVATION_DB_URL: jdbc:postgresql://reservation-db:5432/restaurant_reservations
+      SPRING_RABBITMQ_HOST: rabbitmq
+      KEYCLOAK_TOKEN_URI: http://keycloak.localhost:${KC_PORT:-37482}/realms/restaurant/protocol/openid-connect/token
+      AUDIT_SERVICE_URL: http://audit-service:8081
+    depends_on:
+      reservation-db: {condition: service_healthy}
+      rabbitmq: {condition: service_healthy}
+      keycloak: {condition: service_healthy}
+    healthcheck:
+      <<: *readiness
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/readyz"]
+
+  audit-service:
+    <<: *java
+    build:
+      context: .
+      args:
+        <<: *bases
+        SERVICE: audit-service
+    environment:
+      <<: [*java-env, *keycloak-env]
+      MANAGEMENT_ADDRESS: 0.0.0.0
+      DB_USER: ${DB_USER:-diman}
+      DB_PASSWORD: ${DB_PASSWORD:-restaurant-dev-only}
+      AUDIT_DB_URL: jdbc:postgresql://audit-db:5432/restaurant_audit
+      SPRING_RABBITMQ_HOST: rabbitmq
+    depends_on:
+      audit-db: {condition: service_healthy}
+      rabbitmq: {condition: service_healthy}
+      keycloak: {condition: service_healthy}
+    healthcheck:
+      <<: *readiness
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8081/readyz"]
+
+  notification-service:
+    <<: *java
+    build:
+      context: .
+      args:
+        <<: *bases
+        SERVICE: notification-service
+    environment:
+      <<: [*java-env, *keycloak-env]
+      SPRING_RABBITMQ_HOST: rabbitmq
+    depends_on:
+      rabbitmq: {condition: service_healthy}
+      keycloak: {condition: service_healthy}
+    healthcheck:
+      <<: *readiness
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8084/actuator/health"]
+
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    ports:
+      - "${BIND_IP:-127.0.0.1}:${PROM_PORT:-37485}:9090"
+    volumes:
+      - ${SOP_BIND_ROOT:-.}/infra/prometheus/prometheus.compose.yml:/etc/prometheus/prometheus.yml:ro
+
+      - ${SOP_BIND_ROOT:-.}/infra/exam/recording.yml:/etc/prometheus/recording.yml:ro
+
+  grafana:
+    image: grafana/grafana:12.1.0
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: admin-dev-only
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+    ports:
+      - "${BIND_IP:-127.0.0.1}:${GRAFANA_PORT:-37484}:3000"
+    volumes:
+      - ${SOP_BIND_ROOT:-.}/infra/exam/prometheus.yaml:/etc/grafana/provisioning/datasources/prometheus.yaml:ro
+      - ${SOP_BIND_ROOT:-.}/infra/grafana/provisioning/dashboards/restaurant.yaml:/etc/grafana/provisioning/dashboards/restaurant.yaml:ro
+      - ${SOP_BIND_ROOT:-.}/infra/exam/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on:
+      - prometheus
+
+volumes:
+  reservation-data:
+  audit-data:
+  rabbitmq-data:
+  redis-data:

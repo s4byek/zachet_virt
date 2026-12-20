@@ -1,0 +1,21 @@
+name: sop-exam-ci
+
+services:
+  jenkins:
+    image: sop-exam-ci:local
+    restart: unless-stopped
+    build: ./infra/jenkins
+    init: true
+    ports:
+      - "${BIND_IP:-127.0.0.1}:${JENKINS_PORT:-37483}:8080"
+    environment:
+      HOME: /var/jenkins_home
+      JAVA_OPTS: -Xmx384m -Djenkins.install.runSetupWizard=false
+      JENKINS_ADMIN_PASSWORD: ${JENKINS_ADMIN_PASSWORD:-}
+    volumes:
+      - jenkins_home:/var/jenkins_home
+      - /var/run/docker.sock:/var/run/docker.sock
+      - .:/project:ro
+
+volumes:
+  jenkins_home:
