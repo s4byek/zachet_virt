@@ -23,7 +23,7 @@ pipeline {
         }
         stage('Запуск сервисов') {
             steps {
-                sh 'cd /project && $COMPOSE up -d --no-build --wait --wait-timeout 240'
+                sh 'cd /project && $COMPOSE up -d --no-build --wait --wait-timeout 420'
             }
         }
         stage('Проверка приложения и мониторинга') {

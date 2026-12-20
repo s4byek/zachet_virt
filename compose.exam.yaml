@@ -9,7 +9,7 @@ x-java: &java
   init: true
 
 x-java-env: &java-env
-  JAVA_TOOL_OPTIONS: -Xmx384m
+  JAVA_TOOL_OPTIONS: -Xmx320m -XX:TieredStopAtLevel=1
   LOG_DIR: /tmp
   TRACING_SAMPLING_PROBABILITY: "0"
 
@@ -19,7 +19,7 @@ x-keycloak-env: &keycloak-env
 x-readiness: &readiness
   interval: 5s
   timeout: 4s
-  start_period: 35s
+  start_period: 90s
   retries: 20
 
 services:
@@ -55,6 +55,7 @@ services:
     image: quay.io/keycloak/keycloak:26.3.2
     command: ["start-dev", "--http-port=${KC_PORT:-37482}", "--import-realm", "--health-enabled=true"]
     environment:
+      JAVA_OPTS_APPEND: -XX:TieredStopAtLevel=1
       JAVA_OPTS_KC_HEAP: '-Xms64m -Xmx320m'
       KC_HOSTNAME: http://keycloak.localhost:${KC_PORT:-37482}
     ports:

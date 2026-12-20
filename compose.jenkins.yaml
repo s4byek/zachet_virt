@@ -10,7 +10,7 @@ services:
       - "${BIND_IP:-127.0.0.1}:${JENKINS_PORT:-37483}:8080"
     environment:
       HOME: /var/jenkins_home
-      JAVA_OPTS: -Xmx384m -Djenkins.install.runSetupWizard=false
+      JAVA_OPTS: -Xmx320m -XX:TieredStopAtLevel=1 -Djenkins.install.runSetupWizard=false
       JENKINS_ADMIN_PASSWORD: ${JENKINS_ADMIN_PASSWORD:-}
     volumes:
       - jenkins_home:/var/jenkins_home
