@@ -1,0 +1,35 @@
+spring:
+  application:
+    name: grpc-reservation-enrichment-client
+
+  # RabbitMQ
+  rabbitmq:
+    host: localhost
+    port: 5672
+    username: ${RABBIT_USER:course}
+    password: ${RABBIT_PASSWORD:course-dev-only}
+    listener:
+      simple:
+        retry:
+          enabled: true
+          initial-interval: 2000
+          max-attempts: 3
+          multiplier: 2.0
+
+# HTTP-порт Spring Boot. Он нужен не для бизнес-запросов, а для actuator/health.
+# Важно, чтобы порт не совпадал с reservation-service (8080), audit-service (8081) и analytics-server (8083).
+server:
+  port: 8082
+
+# Адрес gRPC-сервера аналитики. Клиент будет ходить туда по HTTP/2.
+grpc:
+  client:
+    analytics-server:
+      host: localhost
+      port: 9090
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

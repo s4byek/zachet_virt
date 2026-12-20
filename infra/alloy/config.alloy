@@ -1,0 +1,22 @@
+local.file_match "restaurant_logs" {
+  path_targets = [
+    {"__path__" = "/var/log/restaurant/gateway-service.log", "job" = "restaurant-apps", "service" = "gateway-service"},
+    {"__path__" = "/var/log/restaurant/reservation-service.log", "job" = "restaurant-apps", "service" = "reservation-service"},
+    {"__path__" = "/var/log/restaurant/audit-service.log", "job" = "restaurant-apps", "service" = "audit-service"},
+    {"__path__" = "/var/log/restaurant/grpc-reservation-enrichment-client.log", "job" = "restaurant-apps", "service" = "grpc-reservation-enrichment-client"},
+    {"__path__" = "/var/log/restaurant/grpc-reservation-analytics-server.log", "job" = "restaurant-apps", "service" = "grpc-reservation-analytics-server"},
+    {"__path__" = "/var/log/restaurant/notification-service.log", "job" = "restaurant-apps", "service" = "notification-service"},
+  ]
+  sync_period = "5s"
+}
+
+loki.source.file "restaurant_logs" {
+  targets    = local.file_match.restaurant_logs.targets
+  forward_to = [loki.write.local.receiver]
+}
+
+loki.write "local" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}

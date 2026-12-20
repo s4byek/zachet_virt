@@ -1,0 +1,43 @@
+spring:
+  application:
+    name: audit-service
+  datasource:
+    url: ${AUDIT_DB_URL:jdbc:postgresql://localhost:55433/restaurant_audit}
+    username: ${DB_USER:diman}
+    password: ${DB_PASSWORD:restaurant-dev-only}
+  flyway:
+    enabled: true
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER:http://localhost:8085/realms/restaurant}
+          audiences: audit-service
+  rabbitmq:
+    host: localhost
+    port: 5672
+    username: ${RABBIT_USER:course}
+    password: ${RABBIT_PASSWORD:course-dev-only}
+    listener:
+      simple:
+        observation-enabled: true
+        retry:
+          enabled: true
+          initial-interval: 250ms
+          max-retries: 2
+          multiplier: 2
+          max-interval: 2s
+    template:
+      observation-enabled: true
+
+server:
+  port: 8081
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+  endpoint:
+    health:
+      show-details: never

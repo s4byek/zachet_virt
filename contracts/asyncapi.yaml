@@ -1,0 +1,125 @@
+asyncapi: 3.0.0
+info:
+  title: Событие создания брони
+  version: 1.0.0
+  description: reservation-service сохраняет событие в Outbox. audit-service записывает его в журнал через Inbox.
+defaultContentType: application/json
+servers:
+  local:
+    host: 'localhost:5672'
+    protocol: amqp
+channels:
+  created:
+    address: reservation.created
+    messages:
+      created:
+        $ref: '#/components/messages/ReservationCreated'
+    bindings:
+      amqp:
+        is: routingKey
+        exchange:
+          name: restaurant.events
+          type: topic
+          durable: true
+          autoDelete: false
+          vhost: /
+        bindingVersion: 0.3.0
+  audit:
+    address: q.restaurant.audit.events
+    messages:
+      created:
+        $ref: '#/components/messages/ReservationCreated'
+    bindings:
+      amqp:
+        is: queue
+        queue:
+          name: q.restaurant.audit.events
+          durable: true
+          exclusive: false
+          autoDelete: false
+          vhost: /
+        bindingVersion: 0.3.0
+operations:
+  publishCreated:
+    action: send
+    channel:
+      $ref: '#/channels/created'
+  recordCreated:
+    action: receive
+    channel:
+      $ref: '#/channels/audit'
+components:
+  messages:
+    ReservationCreated:
+      name: ReservationCreated
+      title: Бронь создана
+      contentType: application/json
+      correlationId:
+        location: '$message.payload#/metadata/eventId'
+      payload:
+        type: object
+        required: [metadata, payload]
+        properties:
+          metadata:
+            type: object
+            required: [eventId, timestamp, source, eventType]
+            properties:
+              eventId:
+                type: string
+                format: uuid
+              timestamp:
+                type: string
+                format: date-time
+              source:
+                type: string
+                const: reservation-service
+              eventType:
+                type: string
+                const: reservation.created
+              eventVersion:
+                type: integer
+                const: 1
+                default: 1
+              requestId:
+                type: [string, 'null']
+                format: uuid
+              traceparent:
+                type: [string, 'null']
+                description: Контекст исходного HTTP-запроса, сохранённый в Outbox
+          payload:
+            type: object
+            required: [reservationId, tableNumber, guestName, guestsCount, depositAmount]
+            properties:
+              reservationId:
+                type: integer
+                minimum: 1
+              tableId:
+                type: integer
+              tableNumber:
+                type: string
+                minLength: 1
+              guestName:
+                type: string
+                minLength: 1
+              phone:
+                type: string
+              email:
+                type: [string, 'null']
+              guestsCount:
+                type: integer
+                minimum: 1
+              startTime:
+                type: string
+                description: Локальное время начала брони
+              endTime:
+                type: string
+                description: Локальное время окончания брони
+              depositAmount:
+                type: integer
+                minimum: 0
+              hallType:
+                type: string
+              nearWindow:
+                type: boolean
+              occupancyPercent:
+                type: number

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <title>Бронирование столиков – веб-клиент</title>
+  <style>body{max-width:900px;margin:2rem auto;padding:0 1rem;font-family:system-ui}button{padding:.6rem;margin:.3rem}pre{padding:1rem;background:#17212d;color:white}</style>
+</head>
+<body>
+<h1>Бронирование столиков</h1>
+<p>Вход выполняется через Keycloak. Браузер передаёт gateway cookie SESSION; токен для API остаётся на сервере.</p>
+<a href="/oauth2/authorization/keycloak">Войти через Keycloak</a>
+<button data-url="/bff/me">Текущий пользователь</button>
+<button data-url="/api/tables">Столики</button>
+<button data-url="/api/reservations">Брони</button>
+<button data-url="/api/operator/audit?limit=10">Аудит</button>
+<pre id="output">После входа нажмите кнопку.</pre>
+<script>
+  const output = document.getElementById('output');
+  document.querySelectorAll('button[data-url]').forEach(button => button.addEventListener('click', async () => {
+    try {
+      const response = await fetch(button.dataset.url, {credentials:'same-origin'});
+      output.textContent = response.status + '\n' + await response.text();
+    } catch {
+      output.textContent = 'Не удалось выполнить запрос.';
+    }
+  }));
+</script>
+</body>
+</html>

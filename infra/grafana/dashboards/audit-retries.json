@@ -1,0 +1,112 @@
+{
+  "uid": "restaurant-audit-retries",
+  "title": "Бронирование столиков: чтение аудита",
+  "schemaVersion": 41,
+  "version": 2,
+  "tags": ["restaurant", "audit", "resilience"],
+  "timezone": "browser",
+  "editable": true,
+  "refresh": "5s",
+  "time": {"from": "now-15m", "to": "now"},
+  "panels": [
+    {
+      "id": 1,
+      "title": "Операции и сетевые попытки за минуту",
+      "type": "timeseries",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"x": 0, "y": 0, "w": 12, "h": 8},
+      "fieldConfig": {"defaults": {"unit": "short", "min": 0}, "overrides": []},
+      "options": {"legend": {"displayMode": "list", "placement": "bottom"}},
+      "targets": [
+        {"refId": "A", "expr": "sum(increase(restaurant_audit_operations_total{job=\"reservation-service\"}[1m]))", "legendFormat": "Операции"},
+        {"refId": "B", "expr": "sum(increase(restaurant_audit_attempts_total{job=\"reservation-service\"}[1m]))", "legendFormat": "Попытки"}
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Результаты попыток за минуту",
+      "type": "timeseries",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"x": 12, "y": 0, "w": 12, "h": 8},
+      "fieldConfig": {"defaults": {"unit": "short", "min": 0}, "overrides": []},
+      "options": {"legend": {"displayMode": "list", "placement": "bottom"}},
+      "targets": [
+        {"refId": "A", "expr": "sum by (result) (increase(restaurant_audit_attempts_total{job=\"reservation-service\"}[1m]))", "legendFormat": "{{result}}"}
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Повторы с запуска сервиса",
+      "type": "stat",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"x": 0, "y": 8, "w": 8, "h": 5},
+      "fieldConfig": {"defaults": {"unit": "short", "decimals": 0, "min": 0}, "overrides": []},
+      "options": {"reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false}},
+      "targets": [{"refId": "A", "expr": "sum(restaurant_audit_retries_total{job=\"reservation-service\"})"}]
+    },
+    {
+      "id": 4,
+      "title": "Сетевой опыт",
+      "type": "text",
+      "gridPos": {"x": 8, "y": 8, "w": 16, "h": 5},
+      "options": {"mode": "markdown", "content": "NORMAL: одна попытка, HTTP 200. LATENCY: две попытки, HTTP 504. DISCONNECT: две попытки, HTTP 502. После проверки сеть возвращается в NORMAL.\n\nОперация считается один раз независимо от числа попыток. Получение сервисного токена выполняется до повторов и в эти счётчики не входит. Идентификатор трассы из verify-resilience.ps1 можно открыть в Explore / Tempo."}
+    },
+    {
+      "id": 5,
+      "title": "Состояние Circuit Breaker",
+      "type": "state-timeline",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"x": 0, "y": 13, "w": 12, "h": 7},
+      "fieldConfig": {
+        "defaults": {
+          "color": {"mode": "thresholds"},
+          "thresholds": {"mode": "absolute", "steps": [{"color": "transparent", "value": null}, {"color": "blue", "value": 1}]},
+          "mappings": [{"type": "value", "options": {"0": {"text": "неактивно"}, "1": {"text": "активно"}}}]
+        },
+        "overrides": []
+      },
+      "options": {"showValue": "never", "legend": {"showLegend": false}, "mergeValues": true},
+      "targets": [
+        {"refId": "A", "expr": "restaurant_audit_breaker_state{job=\"reservation-service\"}", "legendFormat": "{{state}}"}
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Слоты чтения аудита",
+      "type": "timeseries",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"x": 12, "y": 13, "w": 12, "h": 7},
+      "fieldConfig": {"defaults": {"unit": "short", "min": 0, "decimals": 0}, "overrides": []},
+      "options": {"legend": {"displayMode": "list", "placement": "bottom"}},
+      "targets": [
+        {"refId": "A", "expr": "restaurant_audit_bulkhead_available{job=\"reservation-service\"}", "legendFormat": "Свободно"},
+        {"refId": "B", "expr": "restaurant_audit_bulkhead_limit{job=\"reservation-service\"}", "legendFormat": "Всего"}
+      ]
+    },
+    {
+      "id": 7,
+      "title": "Отказы защиты с запуска reservation-service",
+      "type": "timeseries",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"x": 0, "y": 20, "w": 12, "h": 7},
+      "fieldConfig": {"defaults": {"unit": "short", "min": 0, "decimals": 0}, "overrides": []},
+      "options": {"legend": {"displayMode": "list", "placement": "bottom"}},
+      "targets": [
+        {"refId": "A", "expr": "restaurant_audit_protection_rejected_total{job=\"reservation-service\",reason=\"capacity_limit\"}", "legendFormat": "Все слоты заняты"},
+        {"refId": "B", "expr": "restaurant_audit_protection_rejected_total{job=\"reservation-service\",reason=\"circuit_open\"}", "legendFormat": "Circuit Breaker"}
+      ]
+    },
+    {
+      "id": 8,
+      "title": "Переходы Circuit Breaker с запуска reservation-service",
+      "type": "timeseries",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"x": 12, "y": 20, "w": 12, "h": 7},
+      "fieldConfig": {"defaults": {"unit": "short", "min": 0, "decimals": 0}, "overrides": []},
+      "options": {"legend": {"displayMode": "list", "placement": "bottom"}},
+      "targets": [
+        {"refId": "A", "expr": "restaurant_audit_breaker_transitions_total{job=\"reservation-service\"}", "legendFormat": "{{from}} → {{to}}"}
+      ]
+    }
+  ]
+}

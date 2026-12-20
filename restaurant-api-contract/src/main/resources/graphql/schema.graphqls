@@ -1,0 +1,137 @@
+# =============================================================================
+# GraphQL-контракт для Restaurant Reservation API
+# =============================================================================
+
+scalar DateTime
+
+enum HallType {
+    MAIN
+    VIP
+}
+
+enum ReservationStatus {
+    CREATED
+    PAYMENT_PENDING
+    CONFIRMED
+    CANCELLED
+    EXPIRED
+}
+
+type RestaurantTable {
+    id: ID!
+    number: String!
+    hallType: HallType!
+    capacity: Int!
+    nearWindow: Boolean!
+    active: Boolean!
+}
+
+type DepositBreakdown {
+    baseDeposit: Int
+    dayMultiplier: Float
+    occupancyMultiplier: Float
+    durationMultiplier: Float
+    placementMultiplier: Float
+    guestMultiplier: Float
+    finalMultiplier: Float
+    occupiedTables: Int
+    totalTables: Int
+    occupancyPercent: Float
+    rawAmount: Int
+    roundedAmount: Int!
+    explanation: String
+}
+
+type Reservation {
+    id: ID!
+    table: RestaurantTable!
+    guestName: String!
+    phone: String!
+    email: String
+    guestsCount: Int!
+    startTime: DateTime!
+    endTime: DateTime!
+    status: ReservationStatus!
+    depositAmount: Int!
+    depositBreakdown: DepositBreakdown
+    createdAt: DateTime
+    updatedAt: DateTime
+}
+
+type PageInfo {
+    pageNumber: Int!
+    pageSize: Int!
+    totalPages: Int!
+    last: Boolean!
+}
+
+type TableConnection {
+    content: [RestaurantTable!]!
+    pageInfo: PageInfo!
+    totalElements: Int!
+}
+
+type ReservationConnection {
+    content: [Reservation!]!
+    pageInfo: PageInfo!
+    totalElements: Int!
+}
+
+input TableFilter {
+    hallType: HallType
+    nearWindow: Boolean
+}
+
+input AvailableTablesInput {
+    startTime: DateTime!
+    endTime: DateTime!
+    guestsCount: Int!
+    hallType: HallType
+    nearWindow: Boolean
+}
+
+input DepositCalculationInput {
+    guestsCount: Int!
+    startTime: DateTime!
+    endTime: DateTime!
+    hallType: HallType
+    nearWindow: Boolean
+}
+
+input CreateReservationInput {
+    guestName: String!
+    phone: String!
+    email: String
+    guestsCount: Int!
+    startTime: DateTime!
+    endTime: DateTime!
+    hallType: HallType
+    nearWindow: Boolean
+}
+
+input UpdateReservationInput {
+    guestName: String!
+    phone: String!
+    email: String
+    guestsCount: Int!
+    startTime: DateTime!
+    endTime: DateTime!
+    hallType: HallType
+    nearWindow: Boolean
+}
+
+type Query {
+    table(id: ID!): RestaurantTable
+    tables(filter: TableFilter, page: Int = 0, size: Int = 20): TableConnection!
+    availableTables(input: AvailableTablesInput!, page: Int = 0, size: Int = 20): TableConnection!
+    reservation(id: ID!): Reservation
+    reservations(status: ReservationStatus, page: Int = 0, size: Int = 20): ReservationConnection!
+    calculateDeposit(input: DepositCalculationInput!): DepositBreakdown!
+}
+
+type Mutation {
+    createReservation(input: CreateReservationInput!): Reservation!
+    updateReservation(id: ID!, input: UpdateReservationInput!): Reservation!
+    payReservation(id: ID!): Reservation!
+    cancelReservation(id: ID!): Reservation!
+}

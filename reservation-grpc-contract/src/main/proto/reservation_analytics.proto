@@ -1,0 +1,39 @@
+// gRPC contract for reservation analytics.
+//
+// This file is the restaurant analogue of book_analytics.proto from the reference project.
+// protoc generates:
+// - request/response message classes;
+// - ReservationAnalyticsGrpc service stubs.
+
+syntax = "proto3";
+
+option java_package = "edu.rutmiit.reservation.grpc";
+option java_multiple_files = true;
+
+package reservationanalytics;
+
+service ReservationAnalytics {
+    rpc AnalyzeReservation (AnalyzeReservationRequest) returns (ReservationAnalysisResponse);
+}
+
+message AnalyzeReservationRequest {
+    int64 reservation_id = 1;
+    int64 table_id = 2;
+    string table_number = 3;
+    string hall_type = 4;
+    int32 guests_count = 5;
+    string start_time = 6;
+    string end_time = 7;
+    int32 deposit_amount = 8;
+    double occupancy_percent = 9;
+    bool near_window = 10;
+}
+
+message ReservationAnalysisResponse {
+    int64 reservation_id = 1;
+    string load_level = 2;
+    string deposit_category = 3;
+    string duration_category = 4;
+    double priority_score = 5;
+    string recommendation = 6;
+}
